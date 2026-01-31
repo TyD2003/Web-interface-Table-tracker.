@@ -10,19 +10,15 @@
   --green:#138a4c;
   --green-light:#e8f6ee;
   --border:#dfe7e2;
+  --text:#122016;
 }
 *{box-sizing:border-box}
 body{
   margin:0;
   font-family:system-ui, sans-serif;
   background:var(--green-light);
+  color:var(--text);
 }
-header{
-  background:white;
-  border-bottom:1px solid var(--border);
-  padding:20px;
-}
-h1{margin:0;color:var(--green)}
 main{
   max-width:1000px;
   margin:auto;
@@ -35,16 +31,31 @@ main{
   padding:20px;
   margin-bottom:20px;
 }
+h2, h3{margin:0 0 10px}
 label{
   display:block;
   font-size:13px;
   margin-top:12px;
+  color:#3c4b41;
 }
 input{
   width:100%;
   padding:10px;
   border-radius:10px;
   border:1px solid var(--border);
+  outline:none;
+}
+input:focus{
+  border-color: rgba(19,138,76,0.55);
+  box-shadow: 0 0 0 4px rgba(19,138,76,0.12);
+}
+.row{
+  display:grid;
+  grid-template-columns: 1fr 1fr;
+  gap:12px;
+}
+@media(max-width: 520px){
+  .row{grid-template-columns:1fr}
 }
 button{
   margin-top:15px;
@@ -56,6 +67,16 @@ button{
   font-weight:600;
   cursor:pointer;
 }
+button.secondary{
+  background:#eee;
+  color:#111;
+  margin-left:8px;
+}
+button.danger{
+  background:#ffe5e5;
+  color:#900;
+  margin-left:8px;
+}
 table{
   width:100%;
   border-collapse:collapse;
@@ -64,6 +85,7 @@ th, td{
   padding:10px;
   border-bottom:1px solid var(--border);
   text-align:left;
+  vertical-align:top;
 }
 th{
   font-size:12px;
@@ -74,66 +96,74 @@ th{
   color:var(--green);
   padding:4px 10px;
   border-radius:999px;
-  font-weight:600;
+  font-weight:700;
+  display:inline-block;
 }
-.actions button{
-  background:#eee;
-  color:black;
-  margin-right:5px;
-}
-.actions .delete{
-  background:#ffe5e5;
-  color:#900;
+.hint{
+  font-size:12px;
+  color:#5a6a60;
+  margin-top:8px;
 }
 </style>
 </head>
 
 <body>
 
-<header>
-  <h1>Table Tracker</h1>
-  <p>Restaurant table & reservation tracking</p>
-</header>
-
 <main>
 
-<!-- FORM -->
-<div class="card">
-  <h3>Add / Edit Reservation</h3>
+  <!-- FORM -->
+  <div class="card">
+    <h2>Table Tracker</h2>
+    <p class="hint">Tip: Click any row to edit it.</p>
 
-  <form id="form">
-    <label>Surname</label>
-    <input id="surname" required>
+    <form id="form" autocomplete="off">
+      <div class="row">
+        <div>
+          <label>Surname</label>
+          <input id="surname" required>
+        </div>
+        <div>
+          <label>Last Name</label>
+          <input id="lastname" required>
+        </div>
+      </div>
 
-    <label>Last Name</label>
-    <input id="lastname" required>
+      <div class="row">
+        <div>
+          <label>Table Number</label>
+          <input id="table" required inputmode="numeric" placeholder="e.g., 12">
+        </div>
+        <div>
+          <label>Reservation / Party Name</label>
+          <input id="party" required placeholder="e.g., Davis Party">
+        </div>
+      </div>
 
-    <label>Table Number</label>
-    <input id="table" required>
+      <label>Dish Name</label>
+      <input id="dish" required placeholder="e.g., Chicken Alfredo">
 
-    <label>Reservation / Party Name</label>
-    <input id="party" required>
+      <button type="submit" id="saveBtn">Save</button>
+      <button type="button" class="secondary" id="clearBtn">Clear</button>
+      <button type="button" class="danger" id="wipeBtn">Wipe All</button>
+    </form>
+  </div>
 
-    <button type="submit">Save Reservation</button>
-  </form>
-</div>
-
-<!-- TABLE -->
-<div class="card">
-  <h3>Active Tables</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Surname</th>
-        <th>Last Name</th>
-        <th>Table</th>
-        <th>Reservation / Party</th>
-        <th>Actions</th>
-      </tr>
-    </thead>
-    <tbody id="list"></tbody>
-  </table>
-</div>
+  <!-- TABLE -->
+  <div class="card">
+    <h3>Active Tables</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>Surname</th>
+          <th>Last Name</th>
+          <th>Table</th>
+          <th>Reservation / Party</th>
+          <th>Dish Name</th>
+        </tr>
+      </thead>
+      <tbody id="list"></tbody>
+    </table>
+  </div>
 
 </main>
 
@@ -144,61 +174,102 @@ let editIndex = null;
 const form = document.getElementById("form");
 const list = document.getElementById("list");
 
-function render(){
-  list.innerHTML="";
-  data.forEach((r,i)=>{
-    list.innerHTML += `
-      <tr>
-        <td>${r.surname}</td>
-        <td>${r.lastname}</td>
-        <td><span class="badge">${r.table}</span></td>
-        <td>${r.party}</td>
-        <td class="actions">
-          <button onclick="edit(${i})">Edit</button>
-          <button class="delete" onclick="removeRow(${i})">Delete</button>
-        </td>
-      </tr>`;
-  });
+const surname = document.getElementById("surname");
+const lastname = document.getElementById("lastname");
+const tableNum = document.getElementById("table");
+const party = document.getElementById("party");
+const dish = document.getElementById("dish");
+
+const clearBtn = document.getElementById("clearBtn");
+const wipeBtn = document.getElementById("wipeBtn");
+const saveBtn = document.getElementById("saveBtn");
+
+function saveStorage(){
   localStorage.setItem("tables", JSON.stringify(data));
 }
 
-form.onsubmit = e => {
+function clearForm(){
+  form.reset();
+  editIndex = null;
+  saveBtn.textContent = "Save";
+  surname.focus();
+}
+
+function render(){
+  list.innerHTML = "";
+  data.forEach((r,i)=>{
+    const tr = document.createElement("tr");
+    tr.style.cursor = "pointer";
+    tr.innerHTML = `
+      <td>${escapeHtml(r.surname)}</td>
+      <td>${escapeHtml(r.lastname)}</td>
+      <td><span class="badge">${escapeHtml(r.table)}</span></td>
+      <td>${escapeHtml(r.party)}</td>
+      <td>${escapeHtml(r.dish)}</td>
+    `;
+
+    // Click row to edit
+    tr.addEventListener("click", () => {
+      surname.value = r.surname;
+      lastname.value = r.lastname;
+      tableNum.value = r.table;
+      party.value = r.party;
+      dish.value = r.dish;
+      editIndex = i;
+      saveBtn.textContent = "Update";
+      surname.focus();
+    });
+
+    list.appendChild(tr);
+  });
+
+  saveStorage();
+}
+
+function escapeHtml(str){
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+form.addEventListener("submit", (e) => {
   e.preventDefault();
+
   const record = {
-    surname: surname.value,
-    lastname: lastname.value,
-    table: table.value,
-    party: party.value
+    surname: surname.value.trim(),
+    lastname: lastname.value.trim(),
+    table: tableNum.value.trim(),
+    party: party.value.trim(),
+    dish: dish.value.trim()
   };
 
   if(editIndex !== null){
     data[editIndex] = record;
-    editIndex = null;
   } else {
     data.push(record);
   }
-  form.reset();
+
+  clearForm();
   render();
-};
+});
 
-function edit(i){
-  const r = data[i];
-  surname.value = r.surname;
-  lastname.value = r.lastname;
-  table.value = r.table;
-  party.value = r.party;
-  editIndex = i;
-}
+clearBtn.addEventListener("click", clearForm);
 
-function removeRow(i){
-  if(confirm("Remove this reservation?")){
-    data.splice(i,1);
+wipeBtn.addEventListener("click", () => {
+  if(confirm("Wipe ALL saved tables?")){
+    data = [];
+    saveStorage();
+    clearForm();
     render();
   }
-}
+});
 
 render();
 </script>
 
 </body>
 </html>
+
